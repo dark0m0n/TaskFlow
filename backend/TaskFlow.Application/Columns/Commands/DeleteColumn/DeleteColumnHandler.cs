@@ -8,7 +8,8 @@ namespace TaskFlow.Application.Columns.Commands.DeleteColumn;
 public class DeleteColumnHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
-    IBoardAuthorizationService authorizationService
+    IBoardAuthorizationService authorizationService,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<DeleteColumnCommand, bool>
 {
     private readonly IApplicationDbContext _context = context;
@@ -20,16 +21,17 @@ public class DeleteColumnHandler(
         var currentUserId = _currentUserService.UserId 
             ?? throw new UnauthorizedAccessException("User is not authenticated");
         
-        var colunm = await _context.Columns
+        var column = await _context.Columns
             .FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken)
             ?? throw new KeyNotFoundException("Column does not exist");
 
-        var hasAccess = await _authorizationService.HasAccessAsync(colunm.BoardId, currentUserId, BoardRole.Admin);
+        var hasAccess = await _authorizationService.HasAccessAsync(column.BoardId, currentUserId, BoardRole.Admin);
         if (!hasAccess)
             throw new UnauthorizedAccessException("Only Admin can remove columns");
 
-        _context.Columns.Remove(colunm);
+        _context.Columns.Remove(column);
         await _context.SaveChangesAsync(cancellationToken);
+        await notifications.NotifyBoardChangedAsync(column.BoardId);
 
         return true;
     }

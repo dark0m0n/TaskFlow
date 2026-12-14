@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
+using TaskFlow.API.Filters;
 using TaskFlow.Application.Common.Behaviors;
 using TaskFlow.Application.Common.Interfaces;
 using TaskFlow.Domain.Entities;
@@ -26,7 +27,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog();
 
 // Add services to the container.
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<AccessExceptionFilter>());
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(option =>
 {
@@ -119,7 +120,7 @@ builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
 
 // Adding SignalR into DI
 builder.Services.AddSignalR();
-builder.Services.AddScoped<ISignalRNotificationService, SignalRNotificationServise>();
+builder.Services.AddScoped<ISignalRNotificationService, SignalRNotificationService>();
 
 builder.Services.AddCors(options =>
 {
@@ -151,6 +152,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHub<BoardHub>("/hubs/board");
+app.MapHub<BoardHub>("/hubs/board", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();

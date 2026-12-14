@@ -5,25 +5,29 @@ using TaskFlow.Application.Common.Interfaces;
 
 namespace TaskFlow.Application.Comments.Queries.GetAllComments;
 
-public class GetAllCommentsQueryHandler(IApplicationDbContext context)
-    : IRequestHandler<GetAllCommentsQuery, List<CommentDto>>
+public class GetAllCommentsQueryHandler(IApplicationDbContext context, ICurrentUserService currentUser)
+    : IRequestHandler<GetAllCommentsQuery, List<CommentDto>?>
 {
-    private readonly IApplicationDbContext _context = context;
-
-    public async Task<List<CommentDto>> Handle(GetAllCommentsQuery request, CancellationToken cancellationToken)
+    public async Task<List<CommentDto>?> Handle(GetAllCommentsQuery request, CancellationToken cancellationToken)
     {
-        return await _context.Comments
-        .AsNoTracking()
-        .Where(c => c.CardId == request.CardId)
-        .OrderBy(c => c.CreatedAt)
-        .Select(c => new CommentDto
-        {
-            Id = c.Id,
-            Content = c.Content,
-            CreatedAt = c.CreatedAt,
-            UserId = c.UserId,
-            CardId = c.CardId
-        })
-        .ToListAsync(cancellationToken);
+        var userId = currentUser.UserId;
+        if (userId is null) return null;
+
+        return await context.Cards
+            .AsNoTracking()
+            .Where(card => card.Id == request.CardId && card.Column.Board.Members.Any(member => member.UserId == userId))
+            .Select(card => card.Comments
+                .OrderBy(comment => comment.CreatedAt)
+                .ThenBy(comment => comment.Id)
+                .Select(comment => new CommentDto
+                {
+                    Id = comment.Id,
+                    Content = comment.Content,
+                    CreatedAt = comment.CreatedAt,
+                    UserId = comment.UserId,
+                    CardId = comment.CardId
+                })
+                .ToList())
+            .FirstOrDefaultAsync(cancellationToken);
     }
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -5,6 +6,7 @@ using TaskFlow.Application.Activities.Queries.GetBoardActivity;
 using TaskFlow.Application.Boards.Commands.AddBoardMember;
 using TaskFlow.Application.Boards.Commands.CreateBoard;
 using TaskFlow.Application.Boards.Commands.DeleteBoardMember;
+using TaskFlow.Application.Boards.Commands.ManageBoard;
 using TaskFlow.Application.Boards.Commands.UpdateBoardMemberRole;
 using TaskFlow.Application.Boards.Queries.GetBoardById;
 using TaskFlow.Application.Boards.Queries.GetUserBoards;
@@ -39,6 +41,22 @@ public class BoardsController(IMediator mediator) : ControllerBase
             return NotFound("Board not found");
 
         return Ok(board);
+    }
+
+    [HttpPut("{boardId:int}")]
+    public async Task<IActionResult> Update([Range(1, int.MaxValue)] int boardId, [FromBody] UpdateBoardRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(
+            new UpdateBoardCommand(boardId, request.Title.Trim(), request.Description), cancellationToken);
+        return BoardMutationResponse(result);
+    }
+
+    [HttpDelete("{boardId:int}")]
+    public async Task<IActionResult> Delete([Range(1, int.MaxValue)] int boardId, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new DeleteBoardCommand(boardId), cancellationToken);
+        return BoardMutationResponse(result);
     }
 
     [HttpPost("{boardId:int}/members")]
@@ -92,11 +110,23 @@ public class BoardsController(IMediator mediator) : ControllerBase
         var query = new GetBoardActivityQuery(boardId, limit);
         var activities = await _mediator.Send(query);
 
-        return Ok(activities);
+        return activities is null ? NotFound() : Ok(activities);
     }
+
+    private IActionResult BoardMutationResponse(BoardMutationResult result) => result switch
+    {
+        BoardMutationResult.Success => NoContent(),
+        BoardMutationResult.Forbidden => Forbid(),
+        BoardMutationResult.NotFound => NotFound(),
+        BoardMutationResult.Unauthenticated => Unauthorized(),
+        _ => throw new ArgumentOutOfRangeException(nameof(result), result, null)
+    };
 }
 
 public record CreateBoardRequest(string Title, string Description);
+public record UpdateBoardRequest(
+    [Required, StringLength(100)] string Title,
+    [Required(AllowEmptyStrings = true)] string Description);
 public record AddMemberRequest(string Email, BoardRole Role);
 public record UpdateMemberRequest(BoardRole Role);
 public record CreateColumnRequest(string Title);

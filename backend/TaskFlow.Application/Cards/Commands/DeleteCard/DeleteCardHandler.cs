@@ -9,7 +9,8 @@ public class DeleteCardHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
     IBoardAuthorizationService authorizationService,
-    IActivityLogger activityLogger
+    IActivityLogger activityLogger,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<DeleteCardCommand, bool>
 {
     private readonly IApplicationDbContext _context = context;
@@ -38,6 +39,7 @@ public class DeleteCardHandler(
         await _context.SaveChangesAsync(cancellationToken);
 
         await _activityLogger.LogAsync(boardId, "CardDeleted", $"Deleted card '{cardTitle}'", cancellationToken);
+        await notifications.NotifyBoardChangedAsync(boardId);
 
         return true;
     }

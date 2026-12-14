@@ -10,7 +10,8 @@ public class CreateCardHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
     IBoardAuthorizationService authorizationService,
-    IActivityLogger activityLogger
+    IActivityLogger activityLogger,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<CreateCardCommand, CardDto>
 {
     private readonly IApplicationDbContext _context = context;
@@ -58,6 +59,7 @@ public class CreateCardHandler(
         await _context.SaveChangesAsync(cancellationToken);
 
         await _activityLogger.LogAsync(column.BoardId, "CardCreated", $"Created card '{card.Title}'", cancellationToken);
+        await notifications.NotifyBoardChangedAsync(column.BoardId);
 
         return new CardDto
         {

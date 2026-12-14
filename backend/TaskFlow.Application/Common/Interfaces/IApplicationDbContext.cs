@@ -13,4 +13,7 @@ public interface IApplicationDbContext
     DbSet<ActivityLog> ActivityLogs { get; }
     DbSet<AppUser> Users { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    Task<int> UpdateManagedBoardAsync(int boardId, string userId, string title, string description, CancellationToken cancellationToken);
+    Task<int> DeleteManagedBoardAsync(int boardId, string userId, CancellationToken cancellationToken);
 }

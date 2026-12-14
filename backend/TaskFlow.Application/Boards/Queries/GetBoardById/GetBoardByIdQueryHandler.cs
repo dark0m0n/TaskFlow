@@ -7,19 +7,23 @@ using TaskFlow.Application.Common.Interfaces;
 
 namespace TaskFlow.Application.Boards.Queries.GetBoardById;
 
-public class GetBoardByIdQueryHandler(IApplicationDbContext context) 
+public class GetBoardByIdQueryHandler(IApplicationDbContext context, ICurrentUserService currentUser)
     : IRequestHandler<GetBoardByIdQuery, BoardDto?>
 {
     private readonly IApplicationDbContext _context = context;
 
     public async Task<BoardDto?> Handle(GetBoardByIdQuery request, CancellationToken cancellationToken)
     {
+        var userId = currentUser.UserId;
+        if (userId is null) return null;
+
         var board = await _context.Boards
             .AsNoTracking()
             .Include(b => b.Columns.OrderBy(c => c.Order))
                 .ThenInclude(c => c.Cards.OrderBy(card => card.Order))
             .Include(b => b.Members)
-            .FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(b => b.Id == request.Id && b.Members.Any(member => member.UserId == userId),
+                cancellationToken);
 
         if (board == null) return null;
 

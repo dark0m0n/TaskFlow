@@ -8,7 +8,8 @@ namespace TaskFlow.Application.Boards.Commands.UpdateBoardMemberRole;
 public class UpdateBoardMemberRoleHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
-    IBoardAuthorizationService authorizationService
+    IBoardAuthorizationService authorizationService,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<UpdateBoardMemberRoleCommand, bool>
 {
     private readonly IApplicationDbContext _context = context;
@@ -42,6 +43,7 @@ public class UpdateBoardMemberRoleHandler(
 
         _context.BoardMembers.Update(targetMember);
         await _context.SaveChangesAsync(cancellationToken);
+        await notifications.NotifyBoardChangedAsync(request.BoardId);
 
         return true;
     }

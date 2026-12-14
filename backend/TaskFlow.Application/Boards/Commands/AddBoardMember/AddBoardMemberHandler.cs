@@ -9,7 +9,8 @@ class AddBoardMemberHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
     IBoardAuthorizationService authorizationService,
-    IActivityLogger activityLogger
+    IActivityLogger activityLogger,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<AddBoardMemberCommand, bool>
 {
     private readonly IApplicationDbContext _context = context;
@@ -47,6 +48,7 @@ class AddBoardMemberHandler(
         await _context.SaveChangesAsync(cancellationToken);
 
         await _activityLogger.LogAsync(request.BoardId, "MemberAdded", $"Added member '{targetUser.Email}' as {request.Role}", cancellationToken);
+        await notifications.NotifyBoardChangedAsync(request.BoardId);
 
         return true;
     }

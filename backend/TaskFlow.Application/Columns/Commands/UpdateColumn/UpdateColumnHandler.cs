@@ -10,7 +10,8 @@ namespace TaskFlow.Application.Columns.Commands.UpdateColumn;
 public class UpdateColumnHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
-    IBoardAuthorizationService authorizationService
+    IBoardAuthorizationService authorizationService,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<UpdateColumnCommand, ColumnDto>
 {
     private readonly IApplicationDbContext _context = context;
@@ -35,6 +36,7 @@ public class UpdateColumnHandler(
 
         _context.Columns.Update(column);
         await _context.SaveChangesAsync(cancellationToken);
+        await notifications.NotifyBoardChangedAsync(column.BoardId);
 
         return new ColumnDto
         {

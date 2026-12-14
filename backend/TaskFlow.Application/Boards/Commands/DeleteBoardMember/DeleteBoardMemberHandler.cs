@@ -8,7 +8,8 @@ namespace TaskFlow.Application.Boards.Commands.DeleteBoardMember;
 public class DeleteBoardMemberHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
-    IBoardAuthorizationService authorizationService
+    IBoardAuthorizationService authorizationService,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<DeleteBoardMemberCommand, bool>
 {
     private readonly IApplicationDbContext _context = context;
@@ -20,6 +21,11 @@ public class DeleteBoardMemberHandler(
         var currentUserId = _currentUserService.UserId 
             ?? throw new UnauthorizedAccessException("User is not authenticated");
 
+        var isSelfRemoval = currentUserId == request.MemberId;
+        var requiredRole = isSelfRemoval ? BoardRole.Viewer : BoardRole.Admin;
+        if (!await _authorizationService.HasAccessAsync(request.BoardId, currentUserId, requiredRole))
+            throw new UnauthorizedAccessException("Only an admin can remove another member");
+
         var board = await _context.Boards
             .FirstOrDefaultAsync(b => b.Id == request.BoardId, cancellationToken)
             ?? throw new KeyNotFoundException("Board does not exist");
@@ -27,20 +33,14 @@ public class DeleteBoardMemberHandler(
         if (board.OwnerId == request.MemberId)
             throw new InvalidOperationException("Cannot remove the owner of the board");
 
-        var isSelfRemoval = currentUserId == request.MemberId;
-        if (!isSelfRemoval)
-        {
-            var hasAccess = await _authorizationService.HasAccessAsync(request.BoardId, currentUserId, BoardRole.Admin);
-            if (!hasAccess)
-                throw new UnauthorizedAccessException("Only Admin can remove other members");
-        }
-
         var targetMember = await _context.BoardMembers
             .FirstOrDefaultAsync(m => m.BoardId == request.BoardId && m.UserId == request.MemberId, cancellationToken)
             ?? throw new InvalidOperationException("This user is not board member");
 
         _context.BoardMembers.Remove(targetMember);
         await _context.SaveChangesAsync(cancellationToken);
+        await notifications.NotifyAccessRevokedAsync(request.BoardId, targetMember.Id);
+        await notifications.NotifyBoardChangedAsync(request.BoardId);
 
         return true;
     }

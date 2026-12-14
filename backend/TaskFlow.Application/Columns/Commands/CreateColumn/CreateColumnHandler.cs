@@ -10,7 +10,8 @@ public class CreateColumnHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
     IBoardAuthorizationService authorizationService,
-    IActivityLogger activityLogger
+    IActivityLogger activityLogger,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<CreateColumnCommand, ColumnDto>
 {
     private readonly IApplicationDbContext _context = context;
@@ -42,6 +43,7 @@ public class CreateColumnHandler(
         await _context.SaveChangesAsync(cancellationToken);
 
         await _activityLogger.LogAsync(request.BoardId, "ColumnCreated", $"Created column '{column.Title}'", cancellationToken);
+        await notifications.NotifyBoardChangedAsync(request.BoardId);
 
         return new ColumnDto
         {

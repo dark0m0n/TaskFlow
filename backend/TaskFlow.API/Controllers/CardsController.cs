@@ -57,7 +57,7 @@ public class CardsController(IMediator mediator) : ControllerBase
         var query = new GetAllCommentsQuery(cardId);
         var comments = await _mediator.Send(query);
 
-        return Ok(comments);
+        return comments is null ? NotFound() : Ok(comments);
     }
     [HttpPut("{cardId:int}/move")]
     public async Task<IActionResult> MoveCard(int cardId, [FromBody] MoveCardRequest request)

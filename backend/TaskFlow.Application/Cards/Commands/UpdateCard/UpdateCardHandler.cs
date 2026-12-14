@@ -10,7 +10,8 @@ public class UpdateCardHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
     IBoardAuthorizationService authorizationService,
-    IActivityLogger activityLogger
+    IActivityLogger activityLogger,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<UpdateCardCommand, CardDto>
 {
     private readonly IApplicationDbContext _context = context;
@@ -50,6 +51,7 @@ public class UpdateCardHandler(
         await _context.SaveChangesAsync(cancellationToken);
 
         await _activityLogger.LogAsync(card.Column.BoardId, "CardUpdated", $"Updated card '{card.Title}'", cancellationToken);
+        await notifications.NotifyBoardChangedAsync(card.Column.BoardId);
 
         return new CardDto
         {

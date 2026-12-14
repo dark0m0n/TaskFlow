@@ -10,7 +10,8 @@ public class CreateCommentHandler(
     IApplicationDbContext context,
     ICurrentUserService currentUserService,
     IBoardAuthorizationService authorizationService,
-    IActivityLogger activityLogger
+    IActivityLogger activityLogger,
+    ISignalRNotificationService notifications
 ) : IRequestHandler<CreateCommentCommand, CommentDto>
 {
     private readonly IApplicationDbContext _context = context;
@@ -43,6 +44,7 @@ public class CreateCommentHandler(
         await _context.SaveChangesAsync(cancellationToken);
 
         await _activityLogger.LogAsync(card.Column.BoardId, "CommentAdded", $"Added comment to card '{card.Title}'", cancellationToken);
+        await notifications.NotifyCommentAddedAsync(card.Column.BoardId, card.Id);
 
         return new CommentDto
         {
